@@ -1,3 +1,4 @@
 #!/bin/sh
 
-sudo nixos-rebuild switch --flake .#nixlaptop
+# Rebuild from this checkout; nixos-rebuild picks the configuration matching the hostname
+sudo nixos-rebuild switch --flake .

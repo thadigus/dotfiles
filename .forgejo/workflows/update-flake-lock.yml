@@ -1,0 +1,74 @@
+name: update-flake-lock
+
+# Keeps the NixOS hosts rolling: bumps every flake input, checks the result, and
+# commits flake.lock. The hosts pick it up through system.autoUpgrade.
+
+on:
+  schedule:
+    # After zen-browser-flake's 06:00 bump, so a new Zen lands the same day.
+    - cron: "30 6 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: update-flake-lock
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    container:
+      image: git.turnerservices.cloud/thadigus/nixos-playground-devcontainer:latest
+      credentials:
+        username: ${{ github.repository_owner }}
+        password: ${{ secrets.PACKAGE_TOKEN }}
+    env:
+      SERVER: ${{ github.server_url }}
+      REPO: ${{ github.repository }}
+      REF: ${{ github.ref_name }}
+      TOKEN: ${{ github.token }}
+    steps:
+      - name: Clone repository
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          git clone --branch "$REF" "${SERVER}/${REPO}.git" .
+
+      - name: Update flake inputs
+        id: update
+        run: |
+          nix flake update
+          if git diff --quiet -- flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Catches options and packages that were renamed or removed upstream.
+      - name: Evaluate both hosts
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          for host in nixlaptop nixwhitebox; do
+            nix eval --raw ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath"
+            echo
+          done
+
+      # Catches dwl/.dwl/config.h falling out of step with a new dwl release.
+      - name: Build dwl with the repo's config.h
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          nix build --no-link --print-build-logs --option sandbox false --impure --expr '
+            let
+              flake = builtins.getFlake (toString ./.);
+              packages = flake.nixosConfigurations.nixwhitebox.config.home-manager.users.thadigus.home.packages;
+            in
+            builtins.head (builtins.filter (p: (p.pname or "") == "dwl") packages)'
+
+      # The job's own token can write to this repository; pushes made with it
+      # do not trigger other workflows.
+      - name: Commit the bump
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git config user.name  "flake-bot"
+          git config user.email "flake-bot@turnerservices.cloud"
+          git add flake.lock
+          git commit -m "Updating flake lock"
+          git push "${SERVER%%://*}://${{ github.repository_owner }}:${TOKEN}@${SERVER#*://}/${REPO}.git" "HEAD:${REF}"

@@ -7,6 +7,19 @@ let
     ${pkgs.systemd}/bin/systemctl --user start dwl-session.target
   '';
 
+  # One line for the fastfetch banner: age of the running nixpkgs, a staged build, a failed upgrade
+  updateStatus = pkgs.writeShellScriptBin "nix-update-status" ''
+    stamp=$(cut -d. -f3 /run/current-system/nixos-version)
+    case "$stamp" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) exit 0 ;; esac
+    age=$(( ($(date +%s) - $(date -d "$stamp" +%s)) / 86400 ))
+    [ "$age" -eq 1 ] && unit=day || unit=days
+    msg="nixpkgs $age $unit old"
+    [ "$(readlink -f /nix/var/nix/profiles/system)" = "$(readlink -f /run/current-system)" ] \
+      || msg="$msg, newer build staged: reboot to apply"
+    systemctl is-failed --quiet nixos-upgrade.service && msg="$msg, last upgrade FAILED"
+    echo "$msg"
+  '';
+
 in
 {
   imports = [
@@ -14,7 +27,6 @@ in
   ];
 
   system.stateVersion = "25.05";
-  boot.initrd.systemd.enable = true;
   hardware.bluetooth = {
     enable = true;
     powerOnBoot = true;
@@ -35,6 +47,18 @@ in
     dates = "weekly";
     options = "--delete-older-than 30d";
   };
+
+  # Unattended upgrades: CI commits a fresh flake.lock daily, each machine builds it and stages it for the next boot
+  system.autoUpgrade = {
+    enable = true;
+    flake = "git+https://git.turnerservices.cloud/thadigus/dotfiles";
+    operation = "boot"; # staged for the next boot, the running session is left alone
+    upgrade = false; # follow the committed flake.lock, no channel update
+    dates = "*-*-* 08,12,16,20:00:00"; # several chances a day, a run skipped on battery is not retried
+    randomizedDelaySec = "15min";
+  };
+  systemd.services.nixos-upgrade.unitConfig.ConditionACPower = true; # mains power only, always true on the desktop
+  environment.systemPackages = [ updateStatus ]; # nix-update-status, shown in the fastfetch banner
 
   time.timeZone = "America/Indiana/Indianapolis";
 

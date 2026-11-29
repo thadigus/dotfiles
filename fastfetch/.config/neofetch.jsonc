@@ -38,6 +38,12 @@
       "key": "Packages"
     },
     {
+      // NixOS only: the line is hidden wherever the command prints nothing
+      "type": "command",
+      "key": "Updates",
+      "text": "command -v nix-update-status >/dev/null && nix-update-status"
+    },
+    {
       "type": "shell",
       "key": "Shell"
     },
