@@ -27,6 +27,7 @@ brew "pyenv"
 brew "pipx"
 brew "coder"
 brew "forgejo-cli"
+brew "proton-pass-cli"
 
 # Casks (GUI Apps)
 cask "ghostty"
