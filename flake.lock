@@ -97,11 +97,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1795761588,
-        "narHash": "sha256-lyvlcjA/bJySrgwKiEoIYFNkDJM6aOck6/9gGRm9He4=",
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
         "type": "github"
       },
       "original": {
@@ -170,11 +170,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795977260,
-        "narHash": "sha256-ew54DZ0XolB3rKNZ4KKR9A97bAaWcH8fd4Pi/lgcYHw=",
+        "lastModified": 1796018535,
+        "narHash": "sha256-tM+y+rxksTIZRCDqiCjWOTxqPpGGENr08C67EpwE/lI=",
         "ref": "refs/heads/main",
-        "rev": "5f8f56786e048bb047d9a5cb00be4ed4f88e4eb0",
-        "revCount": 10,
+        "rev": "05d71d38ead6bf491c42e800f2ed315928379b0b",
+        "revCount": 11,
         "type": "git",
         "url": "https://git.turnerservices.cloud/thadigus/zen-browser-flake"
       },
