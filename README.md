@@ -1,6 +1,6 @@
 # dotfiles
 
-This is a typical dotfiles folder for the various configurations that I do in my installations. This will include almost any special configs or ricing I do in any Linux installs, but it will mainly focus on my NixOS installs which utilize dwl, Ghostty, Tmux, Zsh, and Neovim. 
+This is a typical dotfiles folder for the various configurations that I do in my installations. This will include almost any special configs or ricing I do in any Linux installs, but it will mainly focus on my NixOS installs which utilize dwl, Ghostty, Zsh, and Neovim. On macOS, [Rex](https://www.superlogical.com/rex) is both my terminal and my multiplexer. Linux uses Ghostty, since Rex has no Linux client yet.
 
 > [!NOTE]
 > **Canonical source:** This repository lives on our self-hosted (not public) Forgejo instance at **`git.turnerservices.cloud`**. Public mirrors on **GitHub**, **GitLab**, and **Codeberg** are **read-only**.
@@ -12,6 +12,16 @@ I've created an Ansible Pull playbook to deploy this repo on Arch boxes and MacO
 ```shell
 ansible-pull -U https://git.turnerservices.cloud/thadigus/dotfiles ansible_pull.yml -K
 ```
+
+## Rex in Coder Workspaces
+
+The Coder dotfiles bootstrap (`script/bootstrap`) installs Rex into `~/.local/bin` and starts a Rex server in the workspace, so sessions keep running when the laptop disconnects. Rex connects over SSH, so there is no Tailscale and no open port. To attach from the Mac, make sure `coder config-ssh` is current, then in the Rex app choose **Add Remote Host…** and enter:
+
+```text
+ssh://coder.<workspace>
+```
+
+Use the app rather than `rex hosts add`, because hosts added from the CLI don't show up in the app yet.
 
 ## NixOS Install Script - ISO -> Full Config
 

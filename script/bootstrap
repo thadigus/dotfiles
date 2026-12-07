@@ -37,6 +37,7 @@ TOOL_PKGS=(
   "fdfind:fd-find"
   "fzf:fzf"
   "nvim:neovim"
+  "curl:curl"
 )
 
 if command -v apt-get >/dev/null 2>&1; then
@@ -68,6 +69,7 @@ fi
 
 # Ubuntu ships fd as `fdfind`; expose the conventional `fd` name.
 mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
 if command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1; then
   if ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"; then log "linked fd -> fdfind"; fi
 fi
@@ -119,9 +121,9 @@ fi
 if command -v stow >/dev/null 2>&1; then
   log "Stowing configs into $HOME"
   cd "$REPO_ROOT"
-  stow --adopt -t "$HOME" zsh fastfetch ghostty tmux || warn "stow failed"
-  git restore -- zsh fastfetch ghostty tmux 2>/dev/null \
-    || git checkout -- zsh fastfetch ghostty tmux 2>/dev/null \
+  stow --adopt -t "$HOME" zsh fastfetch tmux || warn "stow failed"
+  git restore -- zsh fastfetch tmux 2>/dev/null \
+    || git checkout -- zsh fastfetch tmux 2>/dev/null \
     || warn "could not revert stow --adopt changes (repo copy may be modified)"
 else
   warn "stow not installed; configs were NOT symlinked"
@@ -142,6 +144,27 @@ if [ -n "$ZSH_BIN" ]; then
   fi
 else
   warn "zsh not found; cannot set default shell"
+fi
+
+# 7. Rex server for the Rex app to attach to at ssh://coder.<workspace>.
+install_rex() {
+  local current latest
+  current="$(rex version 2>/dev/null | awk 'NR==1 {print $2}' || true)"
+  latest="$(curl -fsSL https://blob.superlogical.com/api/releases/rex/stable 2>/dev/null \
+    | grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 | cut -d'"' -f4 || true)"
+  if [ -n "$current" ] && { [ -z "$latest" ] || [ "$current" = "$latest" ]; }; then
+    log "rex $current present"; return 0
+  fi
+  log "Installing rex ${latest:-latest} into ~/.local/bin"
+  curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --user || warn "rex install failed"
+  hash -r
+}
+install_rex || warn "rex step errored (continuing)"
+if command -v rex >/dev/null 2>&1; then
+  rex terminfo setup || warn "rex terminfo setup did not finish cleanly"
+  SHELL="${ZSH_BIN:-${SHELL:-/bin/sh}}" rex server start </dev/null || warn "rex server start failed"
+else
+  warn "rex not installed; no Rex server started"
 fi
 
 log "Bootstrap complete. Open a NEW terminal to land in zsh with your config."

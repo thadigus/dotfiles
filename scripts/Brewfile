@@ -30,7 +30,7 @@ brew "forgejo-cli"
 brew "proton-pass-cli"
 
 # Casks (GUI Apps)
-cask "ghostty"
+cask "rex-app"
 cask "vscodium"
 cask "spotify"
 cask "ultimaker-cura"

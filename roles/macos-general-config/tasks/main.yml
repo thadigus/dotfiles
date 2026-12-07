@@ -49,14 +49,40 @@
   environment:
     PATH: "/opt/homebrew/bin:{{ user_home }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
 
+# The ghostty package is Linux-only; unstowing it keeps ~/.config/ghostty off
+# macOS (a no-op when it isn't linked).
 - name: macOS - Apply dotfiles via stow
   shell: |
     set -euo pipefail
     cd "{{ dotfiles_dir }}"
-    stow --adopt ghostty tmux fastfetch zsh
+    stow -D ghostty
+    stow --adopt tmux fastfetch zsh
     git restore .
   args:
     executable: /bin/bash
+
+# Installs the xterm-rex terminfo entry and an ssh guard that falls back to
+# xterm-256color for hosts without it. Safe to re-run: later runs report
+# "already ..." for each part, which is what changed_when keys on.
+- name: macOS - Set up Rex terminfo and ssh guard
+  shell: |
+    command -v rex >/dev/null 2>&1 || { echo '{}'; exit 0; }
+    rex terminfo setup --json
+  args:
+    executable: /bin/bash
+  environment:
+    PATH: "/opt/homebrew/bin:{{ ansible_facts['env']['PATH'] }}"
+  register: rex_terminfo
+  changed_when: >-
+    rex_terminfo.stdout is search('"status": "(?!already)')
+  failed_when: false
+
+- name: macOS - Report Rex terminfo setup problems
+  debug:
+    msg: >-
+      rex terminfo setup did not finish cleanly: {{ rex_terminfo.stderr | default('', true) | trim }}
+      Run "rex terminfo status" in a terminal for details.
+  when: rex_terminfo.rc != 0
 
 - name: macOS - Ensure LaunchAgents directory exists
   file:
