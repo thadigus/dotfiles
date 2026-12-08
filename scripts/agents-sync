@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Puts the shared agent rules where Claude Code and omp read them, and turns off Claude's attribution.
+# Prints one line per change, so callers can tell whether anything changed.
+set -euo pipefail
+
+usage() { echo "usage: agents-sync [--overlay dirs|global|none]" >&2; exit 2; }
+
+mode=none
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --overlay) [ $# -ge 2 ] || usage; mode="$2"; shift 2 ;;
+    --overlay=*) mode="${1#*=}"; shift ;;
+    *) usage ;;
+  esac
+done
+case "$mode" in dirs|global|none) ;; *) usage ;; esac
+
+src="${XDG_CONFIG_HOME:-$HOME/.config}/agents"
+core="$src/AGENTS.md"
+personal="$src/personal.md"
+guard="$src/attribution-guard"
+claude_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+omp_dir="${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}"
+overlay_dirs="${AGENTS_OVERLAY_DIRS:-$HOME/Development/T $HOME/Development/B}"
+
+[ -f "$core" ] || { echo "agents-sync: $core is missing; stow the agents package first" >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "agents-sync: jq is required" >&2; exit 1; }
+
+link() {
+  local target="$1" path="$2"
+  if [ -e "$path" ] && [ ! -L "$path" ]; then
+    echo "agents-sync: $path is a regular file; leaving it alone" >&2
+    return 0
+  fi
+  [ "$(readlink "$path" 2>/dev/null)" = "$target" ] && return 0
+  mkdir -p "$(dirname "$path")"
+  ln -sfn "$target" "$path"
+  echo "linked $path"
+}
+
+unlink_ours() {
+  local target="$1" path="$2"
+  if [ -L "$path" ] && [ "$(readlink "$path")" = "$target" ]; then
+    rm "$path"
+    echo "removed $path"
+  fi
+}
+
+# Claude Code skips symlinked rule files, so its rules are copies marked as ours.
+marker="<!-- written by agents-sync; edit ~/.config/agents instead of this copy -->"
+
+ours() { [ -f "$1" ] && [ "$(head -n 1 "$1")" = "$marker" ]; }
+
+copy() {
+  local source="$1" path="$2" wanted
+  if [ -e "$path" ] && ! ours "$path"; then
+    echo "agents-sync: $path was not written by agents-sync; leaving it alone" >&2
+    return 0
+  fi
+  wanted="$(printf '%s\n' "$marker"; cat "$source")"
+  [ -f "$path" ] && [ "$(cat "$path")" = "$wanted" ] && return 0
+  mkdir -p "$(dirname "$path")"
+  printf '%s\n' "$wanted" > "$path"
+  echo "copied $path"
+}
+
+uncopy() {
+  if ours "$1"; then
+    rm "$1"
+    echo "removed $1"
+  fi
+}
+
+copy "$core" "$claude_dir/rules/agents.md"
+link "$core" "$omp_dir/RULES.md"
+
+if [ "$mode" = global ]; then
+  copy "$personal" "$claude_dir/rules/personal.md"
+  link "$personal" "$omp_dir/AGENTS.md"
+else
+  uncopy "$claude_dir/rules/personal.md"
+  unlink_ours "$personal" "$omp_dir/AGENTS.md"
+fi
+
+for dir in $overlay_dirs; do
+  if [ "$mode" = dirs ] && [ -d "$dir" ]; then
+    link "$personal" "$dir/AGENTS.md"
+  else
+    unlink_ours "$personal" "$dir/AGENTS.md"
+  fi
+done
+
+settings="$claude_dir/settings.json"
+[ -s "$settings" ] || echo '{}' > "$settings"
+merged="$(jq --arg cmd "$guard" '
+  def has_guard: any(.hooks.PreToolUse[]?.hooks[]?; .command == $cmd);
+  .attribution = false
+  | if has_guard then . else .hooks.PreToolUse += [{matcher: "Bash", hooks: [{type: "command", command: $cmd}]}] end
+' "$settings")"
+if [ "$merged" != "$(jq . "$settings")" ]; then
+  printf '%s\n' "$merged" > "$settings"
+  echo "updated $settings"
+fi

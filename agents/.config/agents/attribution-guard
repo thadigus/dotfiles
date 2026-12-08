@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Claude Code runs this before every Bash command (agents-sync registers it).
+# Exiting with 2 cancels the command and shows Claude the message instead.
+set -uo pipefail
+
+# Claude sends the pending tool call as JSON; we only need the command text.
+command_text="$(jq -r '.tool_input.command // empty' 2>/dev/null)"
+lowercase="$(printf '%s' "$command_text" | tr '[:upper:]' '[:lower:]')"
+
+case "$lowercase" in
+  *"git commit"* | *"git -c "*" commit"* | *"gh pr "* | *"gh issue "* | *"fj pr "* | *"fj issue "*) ;;
+  *) exit 0 ;;
+esac
+
+case "$lowercase" in
+  *"co-authored-by: claude"* | *"noreply@anthropic.com"* | *"generated with claude"* | *"generated with [claude"*)
+    echo "Remove the AI attribution (Co-Authored-By or \"Generated with\" lines) and retry." >&2
+    exit 2
+    ;;
+esac
+
+exit 0

@@ -56,10 +56,19 @@
     set -euo pipefail
     cd "{{ dotfiles_dir }}"
     stow -D ghostty
-    stow --adopt tmux fastfetch zsh
+    stow --adopt tmux fastfetch zsh agents
     git restore .
   args:
     executable: /bin/bash
+
+- name: macOS - Link shared agent rules into Claude Code and omp
+  shell: "{{ dotfiles_dir }}/scripts/agents-sync --overlay dirs"
+  args:
+    executable: /bin/bash
+  environment:
+    PATH: "/opt/homebrew/bin:{{ ansible_facts['env']['PATH'] }}"
+  register: agents_sync
+  changed_when: agents_sync.stdout | length > 0
 
 # Installs the xterm-rex terminfo entry and an ssh guard that falls back to
 # xterm-256color for hosts without it. Safe to re-run: later runs report

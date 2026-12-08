@@ -38,6 +38,7 @@ TOOL_PKGS=(
   "fzf:fzf"
   "nvim:neovim"
   "curl:curl"
+  "jq:jq"
 )
 
 if command -v apt-get >/dev/null 2>&1; then
@@ -121,13 +122,17 @@ fi
 if command -v stow >/dev/null 2>&1; then
   log "Stowing configs into $HOME"
   cd "$REPO_ROOT"
-  stow --adopt -t "$HOME" zsh fastfetch tmux || warn "stow failed"
-  git restore -- zsh fastfetch tmux 2>/dev/null \
-    || git checkout -- zsh fastfetch tmux 2>/dev/null \
+  stow --adopt -t "$HOME" zsh fastfetch tmux agents || warn "stow failed"
+  git restore -- zsh fastfetch tmux agents 2>/dev/null \
+    || git checkout -- zsh fastfetch tmux agents 2>/dev/null \
     || warn "could not revert stow --adopt changes (repo copy may be modified)"
 else
   warn "stow not installed; configs were NOT symlinked"
 fi
+
+# 5b. Shared agent rules. Only Coder workspaces get the personal overlay.
+if [ -n "${CODER:-}" ]; then overlay=global; else overlay=none; fi
+"$REPO_ROOT/scripts/agents-sync" --overlay "$overlay" || warn "agents-sync failed"
 
 # 6. Default login shell -> zsh.
 ZSH_BIN="$(command -v zsh || true)"
