@@ -42,20 +42,10 @@
     executable: /bin/bash
   failed_when: false
 
-- name: macOS - Install/upgrade mlx-lm (uv tool)
-  shell: uv tool install --upgrade mlx-lm
-  args:
-    executable: /bin/bash
-  environment:
-    PATH: "/opt/homebrew/bin:{{ user_home }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
-
-# The ghostty package is Linux-only; unstowing it keeps ~/.config/ghostty off
-# macOS (a no-op when it isn't linked).
 - name: macOS - Apply dotfiles via stow
   shell: |
     set -euo pipefail
     cd "{{ dotfiles_dir }}"
-    stow -D ghostty
     stow --adopt tmux fastfetch zsh agents
     git restore .
   args:
@@ -92,6 +82,16 @@
       rex terminfo setup did not finish cleanly: {{ rex_terminfo.stderr | default('', true) | trim }}
       Run "rex terminfo status" in a terminal for details.
   when: rex_terminfo.rc != 0
+
+- name: macOS - Keep idle SSH connections alive
+  blockinfile:
+    path: "{{ user_home }}/.ssh/config"
+    create: true
+    marker: "# {mark} dotfiles keepalive"
+    block: |
+      Host *
+          ServerAliveInterval 15
+          ServerAliveCountMax 4
 
 - name: macOS - Ensure LaunchAgents directory exists
   file:

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Coder dotfiles bootstrap. Coder runs the first install script it finds
-# (script/, singular) instead of auto-symlinking, and re-runs it on every
-# workspace start -- so every step here is idempotent and non-interactive.
+# Dotfiles bootstrap for Coder workspaces and other devcontainers. Coder runs the
+# first install script it finds (script/, singular) instead of auto-symlinking, and
+# re-runs it on every workspace start -- so every step here is idempotent and non-interactive.
 
 set -euo pipefail
 
@@ -85,6 +85,10 @@ install_fastfetch() {
   hash -r
   if command -v fastfetch >/dev/null 2>&1; then return 0; fi
 
+  if ! grep -qx 'ID=ubuntu' /etc/os-release 2>/dev/null; then
+    warn "fastfetch is not in this release's apt and its PPA is Ubuntu-only"
+    return 0
+  fi
   warn "fastfetch not in this release's apt; adding the official PPA"
   APT install -y software-properties-common || warn "software-properties-common install failed"
   $SUDO add-apt-repository -y ppa:zhangsongcui3371/fastfetch || warn "could not add fastfetch PPA"
@@ -151,9 +155,22 @@ else
   warn "zsh not found; cannot set default shell"
 fi
 
+# 6b. A container rebuild resets the login shell to bash while HOME survives,
+#     so interactive bash logins switch to zsh on their own.
+if [ -n "$ZSH_BIN" ] && ! grep -qF '# dotfiles: zsh' "$HOME/.bash_profile" 2>/dev/null; then
+  log "Adding a zsh switch to ~/.bash_profile"
+  # bash skips ~/.profile once ~/.bash_profile exists, so a new one sources it.
+  [ -f "$HOME/.bash_profile" ] || echo '[ -f ~/.profile ] && . ~/.profile' > "$HOME/.bash_profile"
+  echo 'case $- in *i*) command -v zsh >/dev/null 2>&1 && exec zsh -l ;; esac  # dotfiles: zsh' >> "$HOME/.bash_profile"
+fi
+
 # 7. Rex server for the Rex app to attach to at ssh://coder.<workspace>.
 install_rex() {
-  local current latest
+  local current latest existing
+  existing="$(command -v rex || true)"
+  if [ -n "$existing" ] && [ "$existing" != "$HOME/.local/bin/rex" ]; then
+    log "rex present at $existing; leaving it to its package manager"; return 0
+  fi
   current="$(rex version 2>/dev/null | awk 'NR==1 {print $2}' || true)"
   latest="$(curl -fsSL https://blob.superlogical.com/api/releases/rex/stable 2>/dev/null \
     | grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 | cut -d'"' -f4 || true)"
