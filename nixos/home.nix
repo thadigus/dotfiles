@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 {
   imports = [ ./firefox.nix ];
 
@@ -49,6 +49,16 @@
       '';
     };
   };
+  programs.zsh.shellAliases.agents = lib.concatStringsSep " " [
+    "docker run --rm -it --init --pull always"
+    "-v agents-home:/home/coder"
+    "-v $HOME/dotfiles:/home/coder/dotfiles:ro"
+    "-v $HOME/Development:/home/coder/Development"
+    "-w /home/coder/Development"
+    "-e AGENTS_CONTAINER=1"
+    "git.turnerservices.cloud/thadigus/coder-base:latest"
+    "bash -lc '~/dotfiles/script/bootstrap >/dev/null 2>&1; omp-models >/dev/null 2>&1; exec zsh -l'"
+  ];
   programs.tmux = {
     enable = true;
     extraConfig = builtins.readFile ../tmux/.config/tmux/tmux.conf;

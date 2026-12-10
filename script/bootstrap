@@ -134,8 +134,8 @@ else
   warn "stow not installed; configs were NOT symlinked"
 fi
 
-# 5b. Shared agent rules. Only Coder workspaces get the personal overlay.
-if [ -n "${CODER:-}" ]; then overlay=global; else overlay=none; fi
+# 5b. Shared agent rules. Only Coder workspaces and the agents container get the personal overlay.
+if [ -n "${CODER:-}" ] || [ -n "${AGENTS_CONTAINER:-}" ]; then overlay=global; else overlay=none; fi
 "$REPO_ROOT/scripts/agents-sync" --overlay "$overlay" || warn "agents-sync failed"
 
 # 6. Default login shell -> zsh.
